@@ -1,191 +1,128 @@
-# Free AI Chat API
+# Production-Grade Free AI Chat API
 
-A free AI chat interface API built with FastAPI that connects to free AI providers like Hugging Face.
+A production-ready, **free** AI chat interface with **tool calling**, **streaming**, and support for multiple inference backends.
 
-## Features
+## 🚀 Key Features
 
-- **Free to use** - Works with Hugging Face's free Inference API
-- **Multiple models** - Support for Mistral, Phi-3, Gemma, and more
-- **OpenAI-compatible** - Includes `/v1/chat/completions` endpoint
-- **Conversation history** - Maintains context across multiple messages
-- **CORS enabled** - Ready for frontend integration
-- **Mock mode** - Test without API key
+### ✅ Tool Calling / Function Calling
+Execute real-world actions directly from AI conversations:
+- **`read_file`** - Read file contents securely (sandboxed to `/workspace`)
+- **`list_directory`** - List files and directories
+- **`execute_sql_query`** - Query SQLite databases (SELECT only for safety)
+- **`web_search`** - Search the web via DuckDuckGo (no API key needed)
+- **`calculate`** - Safe mathematical calculations
 
-## Quick Start
+### ✅ Multiple Free Inference Providers
+Choose your backend:
+1. **Groq** ⭐ (Recommended) - Blazing fast, free tier with generous limits
+   - Llama 3.1 8B/70B, Mixtral 8x7B, Gemma 2
+   - Sign up: https://console.groq.com/keys
 
-### 1. Get a Free Hugging Face Token
+2. **Together AI** - High-quality models, free tier available
+   - Llama 3.1, Mixtral, and more
+   - Sign up: https://api.together.xyz/
 
-1. Visit [https://huggingface.co/settings/tokens](https://huggingface.co/settings/tokens)
-2. Create a free account
-3. Generate a new token (read access is sufficient)
+3. **Ollama** - Run models locally (completely free)
+   - Self-hosted, no rate limits
+   - Install: https://ollama.ai/
 
-### 2. Configure Environment
+4. **HuggingFace TGI** - Deploy your own TGI endpoint
 
-Create a `.env` file in the project directory:
+### ✅ Production Features
+- **Streaming responses** (Server-Sent Events)
+- **Rate limiting** (configurable per IP)
+- **Automatic retry logic**
+- **OpenAI-compatible API** (`/v1/chat/completions`)
+- **CORS enabled** for frontend integration
+- **Mock mode** for testing without API keys
 
-```bash
-HF_API_TOKEN=your_huggingface_token_here
-AI_PROVIDER=huggingface
-```
+---
 
-Or set environment variables directly:
-
-```bash
-export HF_API_TOKEN=your_huggingface_token_here
-export AI_PROVIDER=huggingface
-```
-
-### 3. Install Dependencies
-
-```bash
-pip install fastapi uvicorn httpx python-dotenv requests
-```
-
-### 4. Run the Server
+## 📦 Installation
 
 ```bash
+pip install fastapi uvicorn httpx pydantic python-dotenv
+
+export GROQ_API_KEY="your_groq_key_here"
+export AI_PROVIDER="groq"
+
 python main.py
 ```
 
-Or with uvicorn directly:
+Server runs at `http://localhost:8000`.
+
+---
+
+## 🔧 Configuration (.env file)
 
 ```bash
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
+AI_PROVIDER=groq
+GROQ_API_KEY=gsk_xxxxxxxxxxxxx
+RATE_LIMIT_REQUESTS=60
+RATE_LIMIT_WINDOW=60
+PORT=8000
 ```
 
-The API will be available at `http://localhost:8000`
+---
 
-## API Endpoints
+## 📖 API Endpoints
 
-### GET `/`
-Health check and API information
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/` | GET | API info |
+| `/health` | GET | Health check |
+| `/models` | GET | List models |
+| `/tools` | GET | List tools |
+| `/v1/chat/completions` | POST | Chat with AI |
+| `/v1/chat/completions/stream` | POST | Streaming chat |
 
-### GET `/health`
-Health status check
+---
 
-### GET `/models`
-List available AI models
-
-### POST `/chat`
-Send a chat message and get AI response
-
-**Request Body:**
-```json
-{
-  "messages": [
-    {"role": "user", "content": "Hello, how are you?"}
-  ],
-  "model": "default",
-  "max_tokens": 150,
-  "temperature": 0.7
-}
-```
-
-**Response:**
-```json
-{
-  "response": "Hello! I'm doing well, thank you for asking. How can I help you today?",
-  "model": "mistralai/Mistral-7B-Instruct-v0.3",
-  "usage": {
-    "prompt_length": 45,
-    "response_length": 67
-  }
-}
-```
-
-### POST `/v1/chat/completions`
-OpenAI-compatible endpoint for drop-in replacement
-
-## Available Models
-
-| Model ID | Name | Description |
-|----------|------|-------------|
-| `default` | Mistral 7B Instruct | Good general purpose chatbot |
-| `mistral` | Mistral 7B Instruct v0.3 | Mistral AI's instruction-tuned model |
-| `phi` | Phi-3 Mini | Microsoft's compact but capable model |
-| `gemma` | Gemma 2B | Google's lightweight open model |
-
-## Example Usage
-
-### Using curl
+## 💡 Example Usage
 
 ```bash
 # Basic chat
-curl -X POST "http://localhost:8000/chat" \
+curl -X POST http://localhost:8000/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"messages": [{"role": "user", "content": "Hello!"}]}'
+
+# With tool calling
+curl -X POST http://localhost:8000/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
-    "messages": [{"role": "user", "content": "What is AI?"}],
-    "model": "default"
+    "messages": [{"role": "user", "content": "List files in /workspace"}],
+    "tools": [{
+      "type": "function",
+      "function": {
+        "name": "list_directory",
+        "description": "List directory",
+        "parameters": {
+          "type": "object",
+          "properties": {"dir_path": {"type": "string"}},
+          "required": ["dir_path"]
+        }
+      }
+    }]
   }'
-
-# With conversation history
-curl -X POST "http://localhost:8000/chat" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "messages": [
-      {"role": "user", "content": "Hello"},
-      {"role": "assistant", "content": "Hi there!"},
-      {"role": "user", "content": "How are you?"}
-    ]
-  }'
 ```
 
-### Using Python
+---
 
-```python
-import requests
+## 🔐 Security
 
-response = requests.post(
-    "http://localhost:8000/chat",
-    json={
-        "messages": [
-            {"role": "user", "content": "Explain quantum computing"}
-        ],
-        "model": "default",
-        "max_tokens": 200
-    }
-)
+- File operations sandboxed to `/workspace`
+- SQL queries limited to SELECT only
+- Rate limiting enabled by default
+- No arbitrary code execution
 
-print(response.json()["response"])
-```
+---
 
-### Using JavaScript/Fetch
+## 🎯 Use Cases
 
-```javascript
-const response = await fetch('http://localhost:8000/chat', {
-  method: 'POST',
-  headers: {
-    'Content-Type': 'application/json',
-  },
-  body: JSON.stringify({
-    messages: [
-      { role: 'user', content: 'Hello!' }
-    ],
-    model: 'default'
-  }),
-});
+- Customer support bots with database access
+- Code assistants that read project files
+- Data analysis with SQL queries
+- Research assistants with web search
+- Personal automation with custom tools
 
-const data = await response.json();
-console.log(data.response);
-```
-
-## Testing Without API Key
-
-If you don't set `HF_API_TOKEN`, the API will run in mock mode and return sample responses. This is useful for testing your integration before getting an API key.
-
-## Configuration Options
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `HF_API_TOKEN` | Hugging Face API token | `""` (mock mode) |
-| `AI_PROVIDER` | AI provider (`huggingface` or `mock`) | `huggingface` |
-
-## Interactive Documentation
-
-Once running, visit:
-- Swagger UI: `http://localhost:8000/docs`
-- ReDoc: `http://localhost:8000/redoc`
-
-## License
-
-MIT License - Free to use and modify
+MIT License
